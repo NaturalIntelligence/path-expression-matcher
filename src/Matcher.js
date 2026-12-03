@@ -516,12 +516,25 @@ export default class Matcher {
 
   /**
    * @private
+   * Match segments that include `..` with backtracking so a repeated tag
+   * before a deep wildcard can bind to an earlier ancestor when the nearest
+   * match leaves the remaining prefix unable to match.
    */
   _matchWithDeepWildcard(segments) {
-    let pathIdx = this.path.length - 1;
-    let segIdx = segments.length - 1;
+    return this._matchDeepFrom(segments, segments.length - 1, this.path.length - 1);
+  }
 
-    while (segIdx >= 0 && pathIdx >= 0) {
+  /**
+   * @private
+   */
+  _matchDeepFrom(segments, segIdx, pathIdx) {
+    while (segIdx >= 0) {
+      // A leading `..` must still have path above the matched suffix so it can
+      // absorb at least one ancestor (same as the previous pathIdx >= 0 guard).
+      if (pathIdx < 0) {
+        return false;
+      }
+
       const segment = segments[segIdx];
 
       if (segment.type === 'deep-wildcard') {
@@ -532,30 +545,27 @@ export default class Matcher {
         }
 
         const nextSeg = segments[segIdx];
-        let found = false;
 
         for (let i = pathIdx; i >= 0; i--) {
-          if (this._matchSegment(nextSeg, this.path[i], i === this.path.length - 1)) {
-            pathIdx = i - 1;
-            segIdx--;
-            found = true;
-            break;
+          if (!this._matchSegment(nextSeg, this.path[i], i === this.path.length - 1)) {
+            continue;
+          }
+          if (this._matchDeepFrom(segments, segIdx - 1, i - 1)) {
+            return true;
           }
         }
 
-        if (!found) {
-          return false;
-        }
-      } else {
-        if (!this._matchSegment(segment, this.path[pathIdx], pathIdx === this.path.length - 1)) {
-          return false;
-        }
-        pathIdx--;
-        segIdx--;
+        return false;
       }
+
+      if (!this._matchSegment(segment, this.path[pathIdx], pathIdx === this.path.length - 1)) {
+        return false;
+      }
+      pathIdx--;
+      segIdx--;
     }
 
-    return segIdx < 0;
+    return true;
   }
 
   /**

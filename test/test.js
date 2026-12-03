@@ -190,6 +190,20 @@ console.log('\n📦 Pattern Matching Tests\n');
   assert(matcher.matches(expr), "Should match with multiple deep wildcards");
 }
 
+// Test 11b: Deep wildcard backtracks when a prefix tag repeats (#9)
+{
+  function test(pattern, tags) {
+    const matcher = new Matcher();
+    for (const tag of tags) matcher.push(tag);
+    return matcher.matches(new Expression(pattern));
+  }
+
+  assert(test("html.body.div..script", ["html", "body", "div", "script"]), "div..script matches immediate child");
+  assert(test("html.body.div..script", ["html", "body", "div", "span", "script"]), "div..script matches through span");
+  assert(test("html.body.div..script", ["html", "body", "div", "div", "script"]), "div..script matches when div repeats");
+  assert(test("..a.b..c", ["root", "a", "b", "x", "b", "c"]), "..a.b..c matches with repeated b");
+}
+
 // Test 12: Attribute matching (current node only)
 {
   const matcher = new Matcher();
